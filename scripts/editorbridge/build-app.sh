@@ -3,6 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONFIGURATION="${CONFIGURATION:-debug}"
+CODE_SIGN_IDENTITY="${CODE_SIGN_IDENTITY:-EditorBridge Local Code Signing}"
 APP_DIR="$ROOT/.build/editorbridge/EditorBridge.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
@@ -43,5 +44,13 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+if [[ "$CODE_SIGN_IDENTITY" != "-" ]] && ! security find-certificate -c "$CODE_SIGN_IDENTITY" >/dev/null 2>&1; then
+  echo "error: code-signing identity '$CODE_SIGN_IDENTITY' was not found." >&2
+  echo "Run: make signing-identity" >&2
+  exit 1
+fi
+
+codesign --force --sign "$CODE_SIGN_IDENTITY" --identifier dev.piswift.editorbridge "$APP_DIR"
 
 echo "$APP_DIR"

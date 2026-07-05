@@ -96,6 +96,32 @@ Build only:
 make app
 ```
 
+The app bundle is signed after packaging so macOS Accessibility permission is
+attached to the bundle identity (`dev.piswift.editorbridge`) instead of the raw
+SwiftPM executable. For stable Accessibility/TCC behavior across rebuilds,
+create a local code-signing identity once:
+
+```sh
+make signing-identity
+```
+
+Then build normally:
+
+```sh
+make app CONFIGURATION=release
+```
+
+If you have an Apple Development or Developer ID signing identity, you can use
+that instead:
+
+```sh
+make app CONFIGURATION=release CODE_SIGN_IDENTITY="Apple Development: Your Name (TEAMID)"
+```
+
+For emergency unsigned-style local testing, `CODE_SIGN_IDENTITY=-` falls back to
+ad-hoc signing, but macOS may require a fresh Accessibility approval after
+binary changes.
+
 Run the test suite:
 
 ```sh

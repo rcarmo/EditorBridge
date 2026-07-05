@@ -3,35 +3,55 @@ import EditorBridgeKit
 import SwiftUI
 
 struct CapabilitiesDetailView: View {
-    var capabilities: [EditorCapabilities]
+    @ObservedObject var model: EditorBridgeAppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HeaderView(title: "Capabilities", subtitle: "\(capabilities.count) adapters")
-
-            List(capabilities, id: \.adapterID) { capability in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(capability.appName)
-                            .font(.headline)
-                        Text(capability.adapterID)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text(capability.recommendedMode.rawValue)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    CapabilityFlagsView(capability: capability)
-
-                    ForEach(capability.notes, id: \.self) { note in
-                        Text(note)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+            HStack(alignment: .firstTextBaseline) {
+                HeaderView(title: "Capabilities", subtitle: "\(model.capabilities.count) adapters")
+                Spacer()
+                Button {
+                    model.refreshAll()
+                } label: {
+                    Label("Refresh", systemImage: "arrow.clockwise")
                 }
-                .padding(.vertical, 6)
+            }
+
+            if model.capabilities.isEmpty {
+                ContentUnavailableView(
+                    "No Capabilities Loaded",
+                    systemImage: "switch.2",
+                    description: Text("Refresh to load supported editor adapters.")
+                )
+            } else {
+                List(model.capabilities, id: \.adapterID) { capability in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(capability.appName)
+                                .font(.headline)
+                            Text(capability.adapterID)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(capability.recommendedMode.rawValue)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Text(capability.bundleID)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+
+                        CapabilityFlagsView(capability: capability)
+
+                        ForEach(capability.notes, id: \.self) { note in
+                            Text(note)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 6)
+                }
             }
         }
         .padding(24)

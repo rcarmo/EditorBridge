@@ -7,12 +7,12 @@ enum PermissionSupport {
         EditorBridgePermissions.status().accessibilityTrusted
     }
 
-    static func requestAccessibility() {
-        _ = EditorBridgePermissions.status(prompt: true)
+    static func requestAccessibility() -> EditorBridgePermissionRequestResult {
+        EditorBridgePermissions.requestAccessibility(openSettings: true)
     }
 
-    static func openPrivacySettings() {
-        _ = EditorBridgePermissions.openAccessibilitySettings()
+    static func openPrivacySettings() -> Bool {
+        EditorBridgePermissions.openAccessibilitySettings()
     }
 }
 #endif

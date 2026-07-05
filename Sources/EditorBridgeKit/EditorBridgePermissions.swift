@@ -25,6 +25,16 @@ public struct EditorBridgePermissionStatus: Codable, Equatable, Sendable {
     }
 }
 
+public struct EditorBridgePermissionRequestResult: Codable, Equatable, Sendable {
+    public var status: EditorBridgePermissionStatus
+    public var openedSettings: Bool
+
+    public init(status: EditorBridgePermissionStatus, openedSettings: Bool) {
+        self.status = status
+        self.openedSettings = openedSettings
+    }
+}
+
 public enum EditorBridgePermissions {
     // Deep link used by the app and MCP tool as a fallback to send the user to
     // Privacy & Security > Accessibility, not the general Accessibility pane.
@@ -66,42 +76,55 @@ public enum EditorBridgePermissions {
 
     public static func openAccessibilitySettings() -> Bool {
 #if os(macOS)
-        // Prefer AppleScript's reveal-anchor behavior over a raw URL because it
-        // is more explicit about the desired destination: System Settings /
-        // Privacy & Security / Accessibility. The URL remains as a fallback for
-        // hosts where AppleScript reveal is unavailable or denied.
-        if revealSecurityAccessibilityPane() {
-            return true
-        }
-
-        // Opening settings is best-effort. The caller gets a boolean rather than
-        // an exception because failure is usually environmental, not actionable
-        // inside the bridge.
+        // Prefer the supported System Settings URL scheme first because it does
+        // not require Automation permission. Some macOS releases open only the
+        // parent Privacy & Security pane from this URL, so we then try the
+        // native AppleScript `reveal anchor` route as a precision fallback. This
+        // still uses NSAppleScript in-process; it never launches a helper tool.
         guard let url = URL(string: accessibilitySettingsURL) else {
             return false
         }
-        return NSWorkspace.shared.open(url)
+        let openedURL = NSWorkspace.shared.open(url)
+        let revealedAnchor = revealSecurityAccessibilityPane()
+        return openedURL || revealedAnchor
 #else
         return false
 #endif
     }
 
+    public static func requestAccessibility(openSettings: Bool = true) -> EditorBridgePermissionRequestResult {
+#if os(macOS)
+        // This is the user-initiated path. First ask the Accessibility server to
+        // prompt for the current hosting process; then, if trust is still not
+        // granted, send the user to the exact Privacy & Security > Accessibility
+        // list where they can enable the app/binary manually.
+        let promptedStatus = status(prompt: true)
+        let openedSettings = openSettings && !promptedStatus.accessibilityTrusted
+            ? openAccessibilitySettings()
+            : false
+        let refreshedStatus = status(prompt: false)
+        return EditorBridgePermissionRequestResult(status: refreshedStatus, openedSettings: openedSettings)
+#else
+        _ = openSettings
+        return EditorBridgePermissionRequestResult(status: status(prompt: false), openedSettings: false)
+#endif
+    }
+
 #if os(macOS)
     private static func revealSecurityAccessibilityPane() -> Bool {
-        let script = """
-        try
-            tell application "System Settings"
-                reveal anchor "Privacy_Accessibility" of pane id "com.apple.preference.security"
-                activate
-            end tell
-        on error
-            tell application "System Preferences"
-                reveal anchor "Privacy_Accessibility" of pane id "com.apple.preference.security"
-                activate
-            end tell
-        end try
+        let source = """
+        tell application "System Settings"
+            activate
+            reveal anchor "Privacy_Accessibility" of pane id "com.apple.preference.security"
+        end tell
         """
-        return (try? AppleScriptRunner.runSynchronously(script)) != nil
+
+        do {
+            _ = try AppleScriptRunner.runSynchronously(source)
+            return true
+        } catch {
+            return false
+        }
     }
 #endif
 }

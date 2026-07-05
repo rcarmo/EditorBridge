@@ -7,8 +7,20 @@ struct EditorBridgeRootView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(EditorBridgeSelection.allCases, selection: $model.selectedSection) { section in
-                Label(section.title, systemImage: icon(for: section))
+            List(selection: $model.selectedSection) {
+                Section("Bridge") {
+                    ForEach(EditorBridgeSelection.allCases.filter { !$0.isSettingsSection }) { section in
+                        Label(section.title, systemImage: icon(for: section))
+                            .tag(section)
+                    }
+                }
+
+                Section("Settings") {
+                    ForEach(EditorBridgeSelection.allCases.filter(\.isSettingsSection)) { section in
+                        Label(section.title, systemImage: icon(for: section))
+                            .tag(section)
+                    }
+                }
             }
             .listStyle(.sidebar)
             .navigationTitle("EditorBridge")
@@ -18,9 +30,15 @@ struct EditorBridgeRootView: View {
                 case .status:
                     StatusDetailView(model: model)
                 case .capabilities:
-                    CapabilitiesDetailView(capabilities: model.capabilities)
+                    CapabilitiesDetailView(model: model)
                 case .snapshots:
                     SnapshotsDetailView(model: model)
+                case .mcp:
+                    MCPSettingsPane(model: model)
+                case .tools:
+                    ToolSettingsPane(model: model)
+                case .skills:
+                    SkillsSettingsPane(model: model)
                 }
             }
             .toolbar {
@@ -48,6 +66,9 @@ struct EditorBridgeRootView: View {
         case .status: "dot.radiowaves.left.and.right"
         case .capabilities: "switch.2"
         case .snapshots: "clock.arrow.circlepath"
+        case .mcp: "network"
+        case .tools: "slider.horizontal.3"
+        case .skills: "folder"
         }
     }
 }
@@ -150,8 +171,8 @@ struct PermissionRow: View {
             Button("Request") {
                 model.requestAccessibility()
             }
-            SettingsLink {
-                Text("Settings")
+            Button("Settings") {
+                model.selectedSection = .mcp
             }
         }
     }

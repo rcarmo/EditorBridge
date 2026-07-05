@@ -6,7 +6,7 @@ struct EditorBridgeApp: App {
     @StateObject private var model = EditorBridgeAppModel()
 
     var body: some Scene {
-        WindowGroup("EditorBridge", id: "main") {
+        Window("EditorBridge", id: "main") {
             EditorBridgeRootView(model: model)
                 .frame(minWidth: 760, minHeight: 460)
                 .onAppear {
@@ -27,11 +27,6 @@ struct EditorBridgeApp: App {
             EditorBridgeMenuView(model: model)
         }
         .menuBarExtraStyle(.menu)
-
-        Settings {
-            EditorBridgePreferencesView(model: model)
-                .frame(width: 640, height: 520)
-        }
     }
 }
 #else

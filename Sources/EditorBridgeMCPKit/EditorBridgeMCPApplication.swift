@@ -118,7 +118,7 @@ final class EditorBridgeMCPApplication: MCPProtocolApplication, @unchecked Senda
             return try MCPToolCallResponse(result: jsonToolResult(jsonObject(EditorBridgePermissions.status())))
 
         case "editor_request_accessibility":
-            return try MCPToolCallResponse(result: jsonToolResult(jsonObject(EditorBridgePermissions.status(prompt: true))))
+            return try MCPToolCallResponse(result: jsonToolResult(jsonObject(EditorBridgePermissions.requestAccessibility(openSettings: true))))
 
         case "editor_open_accessibility_settings":
             return MCPToolCallResponse(result: jsonToolResult([
@@ -679,7 +679,7 @@ final class EditorBridgeMCPApplication: MCPProtocolApplication, @unchecked Senda
             ),
             MCPToolDefinition(
                 name: "editor_request_accessibility",
-                description: "Ask macOS to show the Accessibility permission prompt for the hosting process.",
+                description: "Ask macOS to request Accessibility trust for the hosting process and open Privacy & Security > Accessibility if manual approval is still needed.",
                 inputSchema: objectSchema(properties: [:]),
                 annotations: destructiveAnnotations()
             ),

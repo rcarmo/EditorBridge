@@ -6,6 +6,9 @@ enum EditorBridgeSelection: String, CaseIterable, Identifiable {
     case status
     case capabilities
     case snapshots
+    case mcp
+    case tools
+    case skills
 
     var id: String { rawValue }
 
@@ -14,6 +17,16 @@ enum EditorBridgeSelection: String, CaseIterable, Identifiable {
         case .status: "Status"
         case .capabilities: "Capabilities"
         case .snapshots: "Snapshots"
+        case .mcp: "MCP"
+        case .tools: "Tools"
+        case .skills: "Skills"
+        }
+    }
+
+    var isSettingsSection: Bool {
+        switch self {
+        case .mcp, .tools, .skills: true
+        case .status, .capabilities, .snapshots: false
         }
     }
 }

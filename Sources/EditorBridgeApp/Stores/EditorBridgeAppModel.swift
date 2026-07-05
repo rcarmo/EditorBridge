@@ -15,6 +15,7 @@ final class EditorBridgeAppModel: ObservableObject {
     @Published var lastSelection = ""
     @Published var mcpEndpoint: String?
     @Published var mcpServerRunning = false
+    @Published var accessibilityTrusted: Bool
     @Published var recentEvents: [EditorBridgeEvent] = []
     @Published var lastActiveEditorAdapterID: String?
     @Published var lastActiveEditorName: String?
@@ -50,6 +51,8 @@ final class EditorBridgeAppModel: ObservableObject {
     private var mcpTask: Task<Void, Never>?
     private var mcpHandle: TCPServerHandle?
     private var activationObserver: NSObjectProtocol?
+    private var appActivationObserver: NSObjectProtocol?
+    private var permissionRefreshTask: Task<Void, Never>?
 
     init(bridge: EditorBridgeService = EditorBridgeService(), defaults: UserDefaults = .standard) {
         self.bridge = bridge
@@ -58,6 +61,7 @@ final class EditorBridgeAppModel: ObservableObject {
         self.mcpHost = defaults.string(forKey: Self.mcpHostKey) ?? "127.0.0.1"
         self.mcpPort = defaults.object(forKey: Self.mcpPortKey) as? Int ?? 0
         self.skillsFolderPath = defaults.string(forKey: Self.skillsFolderPathKey) ?? Self.defaultSkillsFolderPath
+        self.accessibilityTrusted = PermissionSupport.accessibilityTrusted
         if let savedToolNames = defaults.stringArray(forKey: Self.enabledToolNamesKey) {
             self.enabledToolNames = Set(savedToolNames)
         } else {
@@ -71,14 +75,15 @@ final class EditorBridgeAppModel: ObservableObject {
         if let activationObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(activationObserver)
         }
-    }
-
-    var accessibilityTrusted: Bool {
-        PermissionSupport.accessibilityTrusted
+        if let appActivationObserver {
+            NotificationCenter.default.removeObserver(appActivationObserver)
+        }
+        permissionRefreshTask?.cancel()
     }
 
     func refreshAll() {
         runTask("Refresh") { [self] in
+            self.refreshAccessibilityStatus()
             self.capabilities = await self.bridge.discover()
             self.activeDocument = try? await self.bridge.read(adapterID: self.preferredAdapterID)
             if let document = self.activeDocument {
@@ -157,12 +162,45 @@ final class EditorBridgeAppModel: ObservableObject {
     }
 
     func requestAccessibility() {
-        PermissionSupport.requestAccessibility()
-        statusMessage = EditorBridgeStatusMessage(kind: .info, text: "Requested Accessibility permission")
+        let result = PermissionSupport.requestAccessibility()
+        refreshAccessibilityStatus()
+        if result.status.accessibilityTrusted {
+            statusMessage = EditorBridgeStatusMessage(kind: .success, text: "Accessibility permission granted")
+        } else if result.openedSettings {
+            statusMessage = EditorBridgeStatusMessage(kind: .info, text: "Opened Privacy & Security > Accessibility")
+        } else {
+            statusMessage = EditorBridgeStatusMessage(kind: .warning, text: "Enable EditorBridge in Privacy & Security > Accessibility")
+        }
+        monitorAccessibilityTrust()
     }
 
     func openPrivacySettings() {
-        PermissionSupport.openPrivacySettings()
+        if PermissionSupport.openPrivacySettings() {
+            statusMessage = EditorBridgeStatusMessage(kind: .info, text: "Opened Privacy & Security")
+        } else {
+            statusMessage = EditorBridgeStatusMessage(kind: .error, text: "Could not open Privacy & Security")
+        }
+        refreshAccessibilityStatus()
+        monitorAccessibilityTrust()
+    }
+
+    func refreshAccessibilityStatus() {
+        accessibilityTrusted = PermissionSupport.accessibilityTrusted
+    }
+
+    func monitorAccessibilityTrust() {
+        permissionRefreshTask?.cancel()
+        permissionRefreshTask = Task { @MainActor [weak self] in
+            for _ in 0..<60 {
+                guard let self, !Task.isCancelled else { return }
+                self.refreshAccessibilityStatus()
+                if self.accessibilityTrusted {
+                    self.statusMessage = EditorBridgeStatusMessage(kind: .success, text: "Accessibility permission granted")
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     func startMCPServerIfNeeded() {
@@ -337,6 +375,16 @@ final class EditorBridgeAppModel: ObservableObject {
                     self?.capabilities = await self?.bridge.discover() ?? []
                 }
                 self?.rememberActiveEditor(bundleID: bundleID)
+            }
+        }
+
+        appActivationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshAccessibilityStatus()
             }
         }
     }

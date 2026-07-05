@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EditorBridgeMenuView: View {
     @ObservedObject var model: EditorBridgeAppModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button("Refresh Active Editor") {
@@ -42,7 +43,10 @@ struct EditorBridgeMenuView: View {
             }
         }
 
-        SettingsLink {
+        Button {
+            model.selectedSection = .mcp
+            openWindow(id: "main")
+        } label: {
             Label("Settings...", systemImage: "gearshape")
         }
 

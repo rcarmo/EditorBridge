@@ -2,31 +2,7 @@
 import EditorBridgeMCPKit
 import SwiftUI
 
-struct EditorBridgePreferencesView: View {
-    @ObservedObject var model: EditorBridgeAppModel
-
-    var body: some View {
-        TabView {
-            MCPPreferencesPane(model: model)
-                .tabItem {
-                    Label("MCP", systemImage: "network")
-                }
-
-            ToolPreferencesPane(model: model)
-                .tabItem {
-                    Label("Tools", systemImage: "switch.2")
-                }
-
-            SkillsPreferencesPane(model: model)
-                .tabItem {
-                    Label("Skills", systemImage: "folder")
-                }
-        }
-        .padding(20)
-    }
-}
-
-private struct MCPPreferencesPane: View {
+struct MCPSettingsPane: View {
     @ObservedObject var model: EditorBridgeAppModel
 
     var body: some View {
@@ -126,10 +102,12 @@ private struct MCPPreferencesPane: View {
             }
         }
         .formStyle(.grouped)
+        .navigationTitle("MCP")
+        .padding(24)
     }
 }
 
-private struct ToolPreferencesPane: View {
+struct ToolSettingsPane: View {
     @ObservedObject var model: EditorBridgeAppModel
 
     var body: some View {
@@ -163,10 +141,12 @@ private struct ToolPreferencesPane: View {
             }
             .listStyle(.inset)
         }
+        .navigationTitle("Tools")
+        .padding(24)
     }
 }
 
-private struct ToolToggleRow: View {
+struct ToolToggleRow: View {
     var tool: EditorBridgeMCPToolSummary
     var isEnabled: Bool
     var onChange: (Bool) -> Void
@@ -206,7 +186,7 @@ private struct ToolToggleRow: View {
     }
 }
 
-private struct SkillsPreferencesPane: View {
+struct SkillsSettingsPane: View {
     @ObservedObject var model: EditorBridgeAppModel
 
     var body: some View {
@@ -240,6 +220,8 @@ private struct SkillsPreferencesPane: View {
             }
         }
         .formStyle(.grouped)
+        .navigationTitle("Skills")
+        .padding(24)
     }
 }
 #endif
